@@ -1,0 +1,339 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated ERP user with assigned role and permission flags.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "email": { "type": "string", "maxLength": 180 },
+        "role": { "type": "string", "enum": ["Super Admin", "Manager", "Sales Executive", "Production Operator", "Accountant", "Viewer"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "active", "createdAt", "updatedAt"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Retail or wholesale printing customer record.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 140 },
+        "companyName": { "type": "string", "maxLength": 160 },
+        "mobile": { "type": "string", "maxLength": 32 },
+        "whatsapp": { "type": "string", "maxLength": 32 },
+        "email": { "type": "string", "maxLength": 180 },
+        "gstNumber": { "type": "string", "maxLength": 32 },
+        "billingAddress": { "type": "string", "maxLength": 400 },
+        "shippingAddress": { "type": "string", "maxLength": 400 },
+        "customerType": { "type": "string", "enum": ["Retail", "Wholesale"] },
+        "openingBalance": { "type": "number" },
+        "creditLimit": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "mobile", "customerType", "openingBalance", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Vendor": {
+      "title": "Vendor",
+      "description": "Paper and printing material supplier record.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 140 },
+        "companyName": { "type": "string", "maxLength": 160 },
+        "mobile": { "type": "string", "maxLength": 32 },
+        "email": { "type": "string", "maxLength": 180 },
+        "gstNumber": { "type": "string", "maxLength": 32 },
+        "address": { "type": "string", "maxLength": 400 },
+        "openingBalance": { "type": "number" },
+        "creditPeriod": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "mobile", "openingBalance", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Paper, vinyl, PVC, sticker, or printing consumable stock item.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 160 },
+        "sku": { "type": "string", "maxLength": 64 },
+        "category": { "type": "string", "maxLength": 80 },
+        "gsm": { "type": "string", "maxLength": 40 },
+        "size": { "type": "string", "maxLength": 60 },
+        "brand": { "type": "string", "maxLength": 80 },
+        "finish": { "type": "string", "maxLength": 60 },
+        "unit": { "type": "string", "enum": ["Sheet", "Roll", "Kg", "Packet", "Piece"] },
+        "purchasePrice": { "type": "number" },
+        "sellingPrice": { "type": "number" },
+        "currentStock": { "type": "number" },
+        "minStock": { "type": "number" },
+        "status": { "type": "string", "enum": ["Active", "Inactive"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "sku", "category", "unit", "purchasePrice", "sellingPrice", "currentStock", "minStock", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "StockTransaction": {
+      "title": "StockTransaction",
+      "description": "Immutable inventory ledger movement record.",
+      "type": "object",
+      "properties": {
+        "transactionDate": { "type": "string", "maxLength": 40 },
+        "productId": { "type": "string", "maxLength": 128 },
+        "productName": { "type": "string", "maxLength": 160 },
+        "openingStock": { "type": "number" },
+        "stockIn": { "type": "number" },
+        "stockOut": { "type": "number" },
+        "wastage": { "type": "number" },
+        "closingStock": { "type": "number" },
+        "type": { "type": "string", "maxLength": 60 },
+        "refNumber": { "type": "string", "maxLength": 80 },
+        "remarks": { "type": "string", "maxLength": 500 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["transactionDate", "productId", "productName", "openingStock", "stockIn", "stockOut", "wastage", "closingStock", "type", "createdBy", "createdAt"]
+    },
+    "Quotation": {
+      "title": "Quotation",
+      "description": "Customer price quotation convertible into job order or invoice.",
+      "type": "object",
+      "properties": {
+        "quotationNumber": { "type": "string", "maxLength": 64 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 160 },
+        "quotationDate": { "type": "string", "maxLength": 40 },
+        "validityDate": { "type": "string", "maxLength": 40 },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "gstRate": { "type": "number" },
+        "gstAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "terms": { "type": "string", "maxLength": 1200 },
+        "status": { "type": "string", "enum": ["Draft", "Sent", "Accepted", "Rejected", "Converted"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["quotationNumber", "customerId", "customerName", "quotationDate", "totalAmount", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "JobOrder": {
+      "title": "JobOrder",
+      "description": "Digital printing job order and production tracking record.",
+      "type": "object",
+      "properties": {
+        "jobNumber": { "type": "string", "maxLength": 64 },
+        "orderDate": { "type": "string", "maxLength": 40 },
+        "deliveryDate": { "type": "string", "maxLength": 40 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 160 },
+        "printingType": { "type": "string", "maxLength": 80 },
+        "subtotal": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "advancePayment": { "type": "number" },
+        "balanceAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["New Order", "Design Pending", "Design Approved", "Ready for Printing", "In Production", "Finishing", "Quality Check", "Ready for Delivery", "Delivered", "Cancelled"] },
+        "stockDeducted": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["jobNumber", "orderDate", "customerId", "customerName", "totalAmount", "status", "stockDeducted", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Sales GST or Non-GST invoice with locked item rates.",
+      "type": "object",
+      "properties": {
+        "invoiceNumber": { "type": "string", "maxLength": 64 },
+        "invoiceDate": { "type": "string", "maxLength": 40 },
+        "invoiceType": { "type": "string", "enum": ["GST Retail", "GST Wholesale", "Non-GST Retail", "Non-GST Wholesale"] },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "maxLength": 160 },
+        "grandTotal": { "type": "number" },
+        "amountReceived": { "type": "number" },
+        "balanceAmount": { "type": "number" },
+        "paymentStatus": { "type": "string", "enum": ["Paid", "Partially Paid", "Unpaid"] },
+        "status": { "type": "string", "enum": ["Active", "Cancelled", "Returned"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["invoiceNumber", "invoiceDate", "customerId", "customerName", "grandTotal", "paymentStatus", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Purchase": {
+      "title": "Purchase",
+      "description": "Vendor purchase order and inward bill.",
+      "type": "object",
+      "properties": {
+        "purchaseNumber": { "type": "string", "maxLength": 64 },
+        "purchaseDate": { "type": "string", "maxLength": 40 },
+        "vendorId": { "type": "string", "maxLength": 128 },
+        "vendorName": { "type": "string", "maxLength": 160 },
+        "totalAmount": { "type": "number" },
+        "amountPaid": { "type": "number" },
+        "balanceAmount": { "type": "number" },
+        "paymentStatus": { "type": "string", "enum": ["Paid", "Partially Paid", "Unpaid"] },
+        "status": { "type": "string", "enum": ["Ordered", "Received", "Returned", "Cancelled"] },
+        "stockUpdated": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["purchaseNumber", "purchaseDate", "vendorId", "vendorName", "totalAmount", "paymentStatus", "status", "stockUpdated", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Customer payment receipt or vendor payout record.",
+      "type": "object",
+      "properties": {
+        "receiptNumber": { "type": "string", "maxLength": 64 },
+        "direction": { "type": "string", "enum": ["in", "out"] },
+        "paymentDate": { "type": "string", "maxLength": 40 },
+        "partyType": { "type": "string", "enum": ["customer", "vendor"] },
+        "partyId": { "type": "string", "maxLength": 128 },
+        "partyName": { "type": "string", "maxLength": 160 },
+        "amount": { "type": "number" },
+        "mode": { "type": "string", "maxLength": 60 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["receiptNumber", "direction", "paymentDate", "partyType", "partyId", "partyName", "amount", "mode", "createdBy", "createdAt"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Daily operational expense entry.",
+      "type": "object",
+      "properties": {
+        "expenseDate": { "type": "string", "maxLength": 40 },
+        "category": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 400 },
+        "amount": { "type": "number" },
+        "paymentMode": { "type": "string", "maxLength": 60 },
+        "paidTo": { "type": "string", "maxLength": 140 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["expenseDate", "category", "description", "amount", "paymentMode", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "Print shop employee or operator directory entry.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 140 },
+        "role": { "type": "string", "maxLength": 80 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "email": { "type": "string", "maxLength": 180 },
+        "salary": { "type": "number" },
+        "status": { "type": "string", "enum": ["Active", "Inactive"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "role", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Machine": {
+      "title": "Machine",
+      "description": "Digital printing press or finishing machine.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 120 },
+        "type": { "type": "string", "maxLength": 80 },
+        "maxSize": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["Active", "Maintenance", "Inactive"] },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "type", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "CostEstimate": {
+      "title": "CostEstimate",
+      "description": "Saved printing job cost and profit margin calculation.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 160 },
+        "sheets": { "type": "number" },
+        "totalCost": { "type": "number" },
+        "sellingPrice": { "type": "number" },
+        "grossProfit": { "type": "number" },
+        "marginPct": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "sheets", "totalCost", "sellingPrice", "grossProfit", "marginPct", "createdBy", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Operational alert for orders, stock, or payments.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 140 },
+        "message": { "type": "string", "maxLength": 400 },
+        "type": { "type": "string", "enum": ["order", "payment", "stock", "purchase", "quotation", "system"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "message", "type", "read", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Append-only business activity audit trail entry.",
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "maxLength": 80 },
+        "module": { "type": "string", "maxLength": 60 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 140 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["action", "module", "summary", "userId", "userName", "createdAt"]
+    },
+    "BusinessSettings": {
+      "title": "BusinessSettings",
+      "description": "Central shop configuration, prefixes, and custom taxonomies.",
+      "type": "object",
+      "properties": {
+        "businessName": { "type": "string", "maxLength": 160 },
+        "invoicePrefix": { "type": "string", "maxLength": 20 },
+        "quotationPrefix": { "type": "string", "maxLength": 20 },
+        "jobOrderPrefix": { "type": "string", "maxLength": 20 },
+        "purchasePrefix": { "type": "string", "maxLength": 20 },
+        "paymentPrefix": { "type": "string", "maxLength": 20 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["businessName", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/User" }, "description": "User accounts and role assignments" },
+    "/customers/{customerId}": { "schema": { "$ref": "#/entities/Customer" }, "description": "Customer CRM directory" },
+    "/vendors/{vendorId}": { "schema": { "$ref": "#/entities/Vendor" }, "description": "Vendor supplier directory" },
+    "/products/{productId}": { "schema": { "$ref": "#/entities/Product" }, "description": "Paper, vinyl, PVC, and consumable products" },
+    "/stock_transactions/{txId}": { "schema": { "$ref": "#/entities/StockTransaction" }, "description": "Inventory ledger movements" },
+    "/quotations/{quotationId}": { "schema": { "$ref": "#/entities/Quotation" }, "description": "Customer quotations" },
+    "/job_orders/{orderId}": { "schema": { "$ref": "#/entities/JobOrder" }, "description": "Job orders and production tracking" },
+    "/invoices/{invoiceId}": { "schema": { "$ref": "#/entities/Invoice" }, "description": "Sales invoices" },
+    "/purchases/{purchaseId}": { "schema": { "$ref": "#/entities/Purchase" }, "description": "Vendor purchases" },
+    "/payments/{paymentId}": { "schema": { "$ref": "#/entities/Payment" }, "description": "Customer receipts and vendor payments" },
+    "/expenses/{expenseId}": { "schema": { "$ref": "#/entities/Expense" }, "description": "Daily shop expenses" },
+    "/employees/{employeeId}": { "schema": { "$ref": "#/entities/Employee" }, "description": "Employee records" },
+    "/machines/{machineId}": { "schema": { "$ref": "#/entities/Machine" }, "description": "Printing and finishing machines" },
+    "/cost_estimates/{estimateId}": { "schema": { "$ref": "#/entities/CostEstimate" }, "description": "Printing job cost and profit calculations" },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "ERP operational alerts" },
+    "/audit_logs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Append-only audit trail" },
+    "/business_settings/{settingId}": { "schema": { "$ref": "#/entities/BusinessSettings" }, "description": "Central shop settings" }
+  }
+}

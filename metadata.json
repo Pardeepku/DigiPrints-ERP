@@ -1,0 +1,6 @@
+{
+  "name": "Digital Printing ERP",
+  "description": "Complete ERP system for digital and commercial printing shops to manage inventory, job orders, production, GST billing, purchases, payments, expenses, employees, cost calculations, and financial reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
