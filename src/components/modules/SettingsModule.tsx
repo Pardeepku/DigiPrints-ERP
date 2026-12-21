@@ -5,8 +5,36 @@ import { db } from '../../lib/firebase';
 import { useERP } from '../../context/ERPContext';
 import { BusinessSettings } from '../../types/erp';
 import { exportFullBackup, restoreFullBackup, loadSampleShopData, logAudit } from '../../lib/erpService';
-import { downloadJSON } from '../../lib/export';
+import { downloadJSON, downloadTextFile } from '../../lib/export';
 import { SectionCard, Field, inputCls, btnPrimaryCls, btnSecondaryCls } from '../ui';
+
+const ENV_FILE_TEMPLATE = [
+  '# ==============================================================================',
+  '# Digi Prints ERP - Environment Variables Template',
+  '# ==============================================================================',
+  '# Fill in the matching values from `firebase-applet-config.json` (or set them',
+  '# in your Hostinger Environment Variables panel before running `npm run build`).',
+  '# Do not commit your filled `.env` file or secret keys to version control.',
+  '# ==============================================================================',
+  '',
+  '# Firebase Client Configuration (used by Vite at build time)',
+  'VITE_FIREBASE_API_KEY=""               # firebase-applet-config.json -> apiKey',
+  'VITE_FIREBASE_AUTH_DOMAIN=""           # firebase-applet-config.json -> authDomain',
+  'VITE_FIREBASE_PROJECT_ID=""            # firebase-applet-config.json -> projectId',
+  'VITE_FIREBASE_STORAGE_BUCKET=""        # firebase-applet-config.json -> storageBucket',
+  'VITE_FIREBASE_MESSAGING_SENDER_ID=""   # firebase-applet-config.json -> messagingSenderId',
+  'VITE_FIREBASE_APP_ID=""                # firebase-applet-config.json -> appId',
+  'VITE_FIREBASE_FIRESTORE_DATABASE_ID="" # firebase-applet-config.json -> firestoreDatabaseId',
+  'VITE_FIREBASE_MEASUREMENT_ID=""        # Google Analytics 4 Measurement ID (G-XXXXXXXXXX)',
+  '',
+  '# Optional / Currently unused by Digi Prints ERP',
+  'GEMINI_API_KEY=""',
+  'APP_URL=""',
+  '',
+  '# Optional dev server flag',
+  'DISABLE_HMR="false"',
+  '',
+].join('\n');
 
 const TaxonomyEditor: React.FC<{
   title: string;
@@ -233,6 +261,27 @@ export const SettingsModule: React.FC = () => {
           )}
         </div>
       </SectionCard>
+
+      {perms.canEditSettings && (
+        <SectionCard
+          title="Deployment Environment Template"
+          subtitle="Download a blank .env file listing all required and optional environment variable keys (without any embedded credentials). Paste your values from firebase-applet-config.json before deploying to Hostinger."
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                downloadTextFile(ENV_FILE_TEMPLATE, '.env');
+                notify('Blank .env template downloaded. Fill in values from firebase-applet-config.json before deploying.');
+              }}
+              className={btnSecondaryCls}
+            >
+              <Download className="w-3.5 h-3.5" />
+              Download .env Template
+            </button>
+          </div>
+        </SectionCard>
+      )}
     </form>
   );
 };

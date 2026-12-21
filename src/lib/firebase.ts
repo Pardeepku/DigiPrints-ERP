@@ -3,9 +3,24 @@ import { getAuth, createUserWithEmailAndPassword, signOut as fbSignOut } from 'f
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
-const app = initializeApp(firebaseConfig);
+export const resolvedFirebaseConfig = {
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || firebaseConfig.apiKey,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || firebaseConfig.authDomain,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || firebaseConfig.projectId,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || firebaseConfig.storageBucket,
+  messagingSenderId:
+    import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || firebaseConfig.messagingSenderId,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || firebaseConfig.appId,
+  firestoreDatabaseId:
+    import.meta.env.VITE_FIREBASE_FIRESTORE_DATABASE_ID || firebaseConfig.firestoreDatabaseId,
+  ...(import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || firebaseConfig.measurementId
+    ? { measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || firebaseConfig.measurementId }
+    : {}),
+};
 
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const app = initializeApp(resolvedFirebaseConfig);
+
+export const db = getFirestore(app, resolvedFirebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 
 export const LOCAL_AUTH_DOMAIN = 'digiprints.local';
@@ -35,7 +50,7 @@ export function emailToUserId(email?: string | null): string {
 export async function createStaffAuthAccount(userId: string, password: string): Promise<{ uid: string; email: string }> {
   const email = userIdToEmail(userId);
   const secondaryName = `staff-provision-${Date.now()}`;
-  const secondaryApp = initializeApp(firebaseConfig, secondaryName);
+  const secondaryApp = initializeApp(resolvedFirebaseConfig, secondaryName);
   const secondaryAuth = getAuth(secondaryApp);
   try {
     const cred = await createUserWithEmailAndPassword(secondaryAuth, email, password);

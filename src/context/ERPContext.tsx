@@ -24,6 +24,7 @@ import {
   SUPER_ADMIN_EMAIL,
   testConnection,
 } from '../lib/firebase';
+import { trackPageView, trackEvent, setAnalyticsUser } from '../lib/analytics';
 import {
   ERPUser,
   Customer,
@@ -190,6 +191,22 @@ export const ERPProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const active = profile?.active;
 
   useEffect(() => {
+    if (!authReady) return;
+    if (!uid || !profile) {
+      setAnalyticsUser(null);
+      trackPageView('login', 'Digi Prints ERP - Sign In');
+      return;
+    }
+    setAnalyticsUser(uid, role);
+    if (!active) {
+      trackPageView('pending_approval', 'Digi Prints ERP - Pending Approval');
+      return;
+    }
+    const label = activeModule.replace(/_/g, ' ');
+    trackPageView(activeModule, `Digi Prints ERP - ${label.replace(/\b\w/g, (c) => c.toUpperCase())}`);
+  }, [authReady, uid, profile, active, role, activeModule]);
+
+  useEffect(() => {
     if (!authReady || !uid || !profile || !active) {
       setCustomers([]);
       setVendors([]);
@@ -302,6 +319,7 @@ export const ERPProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (!mappedEmail) throw new Error('Please enter a valid User ID.');
     try {
       await signInWithEmailAndPassword(auth, mappedEmail, password);
+      trackEvent('login', { method: 'user_id' });
     } catch (error) {
       throw new Error(formatAuthError(error));
     }
@@ -326,12 +344,15 @@ export const ERPProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         createdAt: now,
         updatedAt: now,
       });
+      trackEvent('sign_up', { method: 'user_id' });
     } catch (error) {
       throw new Error(formatAuthError(error));
     }
   };
 
   const logout = async () => {
+    trackEvent('logout');
+    setAnalyticsUser(null);
     await signOut(auth);
     setActiveModule('dashboard');
   };
