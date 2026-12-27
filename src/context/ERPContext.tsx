@@ -3,6 +3,7 @@ import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  signInWithPopup,
   updateProfile,
   signOut,
   User as FirebaseUser,
@@ -19,9 +20,11 @@ import {
 import {
   auth,
   db,
+  googleProvider,
   userIdToEmail,
   emailToUserId,
   SUPER_ADMIN_EMAIL,
+  SUPER_ADMIN_GOOGLE_EMAIL,
   testConnection,
 } from '../lib/firebase';
 import { trackPageView, trackEvent, setAnalyticsUser } from '../lib/analytics';
@@ -61,6 +64,7 @@ interface ERPContextValue {
   dataLoading: boolean;
   signInWithUserId: (userId: string, password: string) => Promise<void>;
   registerWithUserId: (userId: string, password: string, displayName: string) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
   canAccessModule: (module: ModuleKey) => boolean;
   perms: (typeof ROLE_PERMISSIONS)[UserRole];
@@ -150,7 +154,10 @@ export const ERPProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       try {
         const userRef = doc(db, 'users', u.uid);
         const snap = await getDoc(userRef);
-        const isSuper = u.email?.toLowerCase() === SUPER_ADMIN_EMAIL;
+        const lowerEmail = u.email?.toLowerCase() || '';
+        const isSuper =
+          lowerEmail === SUPER_ADMIN_EMAIL ||
+          (u.emailVerified && lowerEmail === SUPER_ADMIN_GOOGLE_EMAIL);
         const now = new Date().toISOString();
 
         if (snap.exists()) {
@@ -311,7 +318,31 @@ export const ERPProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (code === 'auth/too-many-requests') {
       return 'Too many failed attempts. Please wait a moment and try again.';
     }
+    if (code === 'auth/popup-closed-by-user') {
+      return 'Google sign-in popup was closed before completing sign-in.';
+    }
+    if (code === 'auth/popup-blocked') {
+      return 'Popup was blocked by the browser. Please allow popups for this site and try again.';
+    }
+    if (code === 'auth/unauthorized-domain') {
+      return 'This domain is not authorized for Google Sign-In. Add it in Firebase Console → Authentication → Settings → Authorized domains.';
+    }
     return error instanceof Error ? error.message : 'Authentication failed.';
+  };
+
+  const signInWithGoogle = async () => {
+    try {
+      await signInWithPopup(auth, googleProvider);
+      trackEvent('login', { method: 'google' });
+    } catch (error) {
+      const code = (error as { code?: string })?.code || '';
+      if (code === 'auth/operation-not-allowed') {
+        throw new Error(
+          'Google sign-in is not yet enabled in Firebase Console. Open Authentication → Sign-in method → enable Google.'
+        );
+      }
+      throw new Error(formatAuthError(error));
+    }
   };
 
   const signInWithUserId = async (rawId: string, password: string) => {
@@ -376,6 +407,7 @@ export const ERPProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         dataLoading,
         signInWithUserId,
         registerWithUserId,
+        signInWithGoogle,
         logout,
         canAccessModule,
         perms,
