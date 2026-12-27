@@ -249,7 +249,7 @@ service cloud.firestore {
         && isReqNumber(data, 'totalAmount') && data.totalAmount >= 0
         && isOptNumber(data, 'advancePayment')
         && isOptNumber(data, 'balanceAmount')
-        && data.status in ['New Order', 'Design Pending', 'Design Approved', 'Ready for Printing', 'In Production', 'Finishing', 'Quality Check', 'Ready for Delivery', 'Delivered', 'Cancelled']
+        && data.status in ['New Job', 'In Progress', 'Completed', 'New Order', 'Design Pending', 'Design Approved', 'Ready for Printing', 'In Production', 'Finishing', 'Quality Check', 'Ready for Delivery', 'Delivered', 'Cancelled']
         && isOptString(data, 'specialInstructions', 1200)
         && isOptString(data, 'machineUsed', 120)
         && isOptString(data, 'operatorId', 128)

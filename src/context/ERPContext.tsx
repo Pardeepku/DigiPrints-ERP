@@ -83,6 +83,9 @@ interface ERPContextValue {
   dismissToast: (id: string) => void;
   activeModule: ModuleKey;
   setActiveModule: (module: ModuleKey) => void;
+  openJobId: string | null;
+  openJobOrder: (jobId: string) => void;
+  clearOpenJob: () => void;
 }
 
 const ERPContext = createContext<ERPContextValue | null>(null);
@@ -99,6 +102,16 @@ export const ERPProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [authReady, setAuthReady] = useState(false);
   const [dataLoading, setDataLoading] = useState(false);
   const [activeModule, setActiveModule] = useState<ModuleKey>('dashboard');
+  const [openJobId, setOpenJobId] = useState<string | null>(null);
+
+  const openJobOrder = useCallback((jobId: string) => {
+    setOpenJobId(jobId);
+    setActiveModule('job_orders');
+  }, []);
+
+  const clearOpenJob = useCallback(() => {
+    setOpenJobId(null);
+  }, []);
 
   const [settings, setSettings] = useState<BusinessSettings>(DEFAULT_SETTINGS);
   const [customers, setCustomers] = useState<Customer[]>([]);
@@ -372,6 +385,9 @@ export const ERPProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         dismissToast,
         activeModule,
         setActiveModule,
+        openJobId,
+        openJobOrder,
+        clearOpenJob,
       }}
     >
       {children}

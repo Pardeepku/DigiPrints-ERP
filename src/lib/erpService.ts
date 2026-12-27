@@ -328,7 +328,7 @@ export async function completeProductionAtomic(params: {
       });
     });
 
-    if (params.status === 'Ready for Delivery' || params.status === 'Delivered') {
+    if (params.status === 'Completed' || params.status === 'Ready for Delivery' || params.status === 'Delivered') {
       await createNotification(
         `Order ${params.status}`,
         `${params.order.jobNumber} for ${params.order.customerName} is now ${params.status}.`,

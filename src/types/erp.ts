@@ -6,7 +6,10 @@ export type UserRole =
   | 'Accountant'
   | 'Viewer';
 
+export type SimpleJobStatus = 'New Job' | 'In Progress' | 'Completed';
+
 export type OrderStatus =
+  | SimpleJobStatus
   | 'New Order'
   | 'Design Pending'
   | 'Design Approved'

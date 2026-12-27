@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Settings2, Download } from 'lucide-react';
 import { useERP } from '../../context/ERPContext';
 import { JobOrder, OrderStatus } from '../../types/erp';
-import { ORDER_STATUS_LIST, formatNumber } from '../../lib/defaults';
+import { ORDER_STATUS_LIST, formatNumber, normalizeJobStatus } from '../../lib/defaults';
 import { completeProductionAtomic } from '../../lib/erpService';
 import { exportToExcel } from '../../lib/export';
 import {
@@ -18,21 +18,17 @@ import {
 } from '../ui';
 
 const WORKFLOW_STEPS: OrderStatus[] = [
-  'New Order',
-  'Design Approved',
-  'In Production',
-  'Finishing',
-  'Quality Check',
-  'Ready for Delivery',
-  'Delivered',
+  'New Job',
+  'In Progress',
+  'Completed',
 ];
 
 export const ProductionModule: React.FC = () => {
-  const { jobOrders, products, machines, employees, perms, notify } = useERP();
+  const { jobOrders, products, machines, employees, perms, notify, openJobOrder } = useERP();
   const [view, setView] = useState<'queue' | 'machines' | 'operators'>('queue');
   const [editing, setEditing] = useState<JobOrder | null>(null);
 
-  const [status, setStatus] = useState<OrderStatus>('In Production');
+  const [status, setStatus] = useState<OrderStatus>('In Progress');
   const [machineUsed, setMachineUsed] = useState('');
   const [operatorId, setOperatorId] = useState('');
   const [productionStart, setProductionStart] = useState('');
@@ -51,10 +47,10 @@ export const ProductionModule: React.FC = () => {
   );
 
   const summary = useMemo(() => {
-    const inPress = activeQueue.filter((o) => ['In Production', 'Finishing', 'Quality Check'].includes(o.status)).length;
+    const inPress = activeQueue.filter((o) => normalizeJobStatus(o.status) === 'In Progress').length;
     const totalConsumed = activeQueue.reduce((s, o) => s + Number(o.paperConsumed || 0), 0);
     const totalWastage = activeQueue.reduce((s, o) => s + Number(o.wastageQty || 0), 0);
-    const ready = activeQueue.filter((o) => o.status === 'Ready for Delivery').length;
+    const ready = activeQueue.filter((o) => normalizeJobStatus(o.status) === 'Completed').length;
     return { inPress, totalConsumed, totalWastage, ready };
   }, [activeQueue]);
 
@@ -84,7 +80,7 @@ export const ProductionModule: React.FC = () => {
 
   const openModal = (o: JobOrder) => {
     setEditing(o);
-    setStatus(o.status);
+    setStatus(normalizeJobStatus(o.status) === 'Cancelled' ? 'In Progress' : (normalizeJobStatus(o.status) as OrderStatus));
     setMachineUsed(o.machineUsed || machines[0]?.name || '');
     const matchedOp = employees.find((e) => e.name === o.operatorName || e.id === o.operatorId);
     setOperatorId(matchedOp?.id || '');
@@ -108,7 +104,7 @@ export const ProductionModule: React.FC = () => {
       const shouldDeduct =
         deductStock &&
         !editing.stockDeducted &&
-        ['Finishing', 'Quality Check', 'Ready for Delivery', 'Delivered'].includes(status);
+        ['Completed', 'Finishing', 'Quality Check', 'Ready for Delivery', 'Delivered'].includes(status);
 
       await completeProductionAtomic({
         order: editing,
@@ -142,17 +138,17 @@ export const ProductionModule: React.FC = () => {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <MetricTile label="In Production / Finishing" value={formatNumber(summary.inPress)} tone="warning" />
-        <MetricTile label="Ready for Delivery" value={formatNumber(summary.ready)} tone="positive" />
+        <MetricTile label="In Progress" value={formatNumber(summary.inPress)} tone="warning" />
+        <MetricTile label="Completed Jobs" value={formatNumber(summary.ready)} tone="positive" />
         <MetricTile label="Total Paper Consumed" value={`${formatNumber(summary.totalConsumed)} sheets`} tone="accent" />
         <MetricTile label="Total Printing Wastage" value={`${formatNumber(summary.totalWastage)} sheets`} tone={summary.totalWastage > 0 ? 'danger' : 'default'} />
       </div>
 
       {/* Workflow Stage Strip */}
       <div className="bg-white border border-slate-200 rounded-xl p-4 overflow-x-auto">
-        <div className="flex items-center justify-between min-w-[680px] gap-2">
+        <div className="flex items-center justify-between min-w-[420px] gap-2">
           {WORKFLOW_STEPS.map((st, idx) => {
-            const count = activeQueue.filter((o) => o.status === st).length;
+            const count = activeQueue.filter((o) => normalizeJobStatus(o.status) === st).length;
             return (
               <React.Fragment key={st}>
                 <div className="flex-1 text-center">
@@ -232,7 +228,15 @@ export const ProductionModule: React.FC = () => {
                 <tbody className="divide-y divide-slate-100">
                   {activeQueue.map((o) => (
                     <tr key={o.id} className="hover:bg-slate-50/70">
-                      <td className="py-2.5 pr-4 font-mono text-xs font-semibold text-blue-700">{o.jobNumber}</td>
+                      <td className="py-2.5 pr-4">
+                        <button
+                          type="button"
+                          onClick={() => openJobOrder(o.id)}
+                          className="font-mono text-xs font-semibold text-blue-700 hover:underline cursor-pointer"
+                        >
+                          {o.jobNumber}
+                        </button>
+                      </td>
                       <td className="py-2.5 pr-4">
                         <p className="font-medium text-slate-900 text-xs">{o.customerName}</p>
                         <p className="text-[11px] text-slate-500">{o.items?.[0]?.productName || '-'} · {o.items?.[0]?.gsm || ''}</p>
@@ -331,7 +335,7 @@ export const ProductionModule: React.FC = () => {
               <div className="p-4 bg-blue-50/70 border border-blue-200 rounded-lg space-y-3">
                 <label className="flex items-center gap-2 text-xs font-medium text-slate-900">
                   <input type="checkbox" checked={deductStock} onChange={(e) => setDeductStock(e.target.checked)} className="rounded border-slate-300" />
-                  Automatically deduct paper consumed + wastage ({paperConsumed + wastageQty} units) when status reaches Finishing / Quality Check / Ready / Delivered
+                  Automatically deduct paper consumed + wastage ({paperConsumed + wastageQty} units) when status is set to Completed
                 </label>
                 {deductStock && (
                   <Field label="Deduct From Inventory Product">

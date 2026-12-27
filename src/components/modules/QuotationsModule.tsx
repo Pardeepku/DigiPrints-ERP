@@ -170,7 +170,7 @@ export const QuotationsModule: React.FC = () => {
         totalAmount: qt.totalAmount,
         advancePayment: 0,
         balanceAmount: qt.totalAmount,
-        status: 'New Order',
+        status: 'New Job',
         stockDeducted: false,
         specialInstructions: `Converted from ${qt.quotationNumber}`,
       });

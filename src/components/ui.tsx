@@ -59,12 +59,12 @@ export const StatusLabel: React.FC<{ status: string }> = ({ status }) => {
   ) {
     color = 'text-emerald-700';
   } else if (
-    ['Partially Paid', 'In Production', 'Finishing', 'Quality Check', 'Design Pending', 'Ordered', 'Sent', 'Maintenance', 'Ready for Printing', 'Low Stock'].includes(status)
+    ['Partially Paid', 'In Progress', 'In Production', 'Finishing', 'Quality Check', 'Design Pending', 'Ordered', 'Sent', 'Maintenance', 'Ready for Printing', 'Low Stock'].includes(status)
   ) {
     color = 'text-amber-700';
   } else if (['Unpaid', 'Cancelled', 'Rejected', 'Returned', 'Inactive', 'Out of Stock'].includes(status)) {
     color = 'text-red-700';
-  } else if (['New Order', 'Design Approved', 'Converted'].includes(status)) {
+  } else if (['New Job', 'New Order', 'Design Approved', 'Converted'].includes(status)) {
     color = 'text-blue-700';
   }
   return <span className={`text-xs font-medium whitespace-nowrap ${color}`}>{status}</span>;

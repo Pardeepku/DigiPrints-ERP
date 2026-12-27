@@ -23,13 +23,48 @@ import {
   Wallet,
   PackagePlus,
   Database,
+  Download,
 } from 'lucide-react';
 import { useERP } from '../../context/ERPContext';
-import { formatCurrency, formatNumber, todayISO } from '../../lib/defaults';
-import { MetricTile, SectionCard, btnPrimaryCls, btnSecondaryCls } from '../ui';
-import { loadSampleShopData } from '../../lib/erpService';
+import { JobOrder, OrderStatus } from '../../types/erp';
+import {
+  ORDER_STATUS_LIST,
+  formatCurrency,
+  formatNumber,
+  normalizeJobStatus,
+  todayISO,
+} from '../../lib/defaults';
+import { loadSampleShopData, safeSaveDoc, logAudit } from '../../lib/erpService';
+import { exportToExcel } from '../../lib/export';
+import { MetricTile, SectionCard, StatusLabel, EmptyState, btnPrimaryCls, btnSecondaryCls } from '../ui';
 
 const CHART_COLORS = ['#1d4ed8', '#0f172a', '#0284c7', '#059669', '#d97706', '#64748b', '#475569'];
+
+type DatePeriod = 'all' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom';
+type StatusFilter = 'All' | 'New Job' | 'In Progress' | 'Completed';
+
+const toISODate = (d: Date): string => {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
+const getWeekRange = (ref: Date): { from: string; to: string; label: string } => {
+  const d = new Date(ref.getFullYear(), ref.getMonth(), ref.getDate());
+  const day = d.getDay();
+  const diffToMon = day === 0 ? -6 : 1 - day;
+  const mon = new Date(d);
+  mon.setDate(d.getDate() + diffToMon);
+  const sun = new Date(mon);
+  sun.setDate(mon.getDate() + 6);
+  const fmt = (x: Date) => x.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+  return {
+    from: toISODate(mon),
+    to: toISODate(sun),
+    label: `${fmt(mon)} – ${fmt(sun)} ${sun.getFullYear()}`,
+  };
+};
 
 export const DashboardModule: React.FC = () => {
   const {
@@ -43,6 +78,7 @@ export const DashboardModule: React.FC = () => {
     expenses,
     settings,
     setActiveModule,
+    openJobOrder,
     perms,
     notify,
   } = useERP();
@@ -50,6 +86,81 @@ export const DashboardModule: React.FC = () => {
 
   const today = todayISO();
   const currentMonth = today.slice(0, 7);
+
+  // Jobs status table filters
+  const [datePeriod, setDatePeriod] = useState<DatePeriod>('all');
+  const [selectedDay, setSelectedDay] = useState(today);
+  const [customFrom, setCustomFrom] = useState(`${currentMonth}-01`);
+  const [customTo, setCustomTo] = useState(today);
+  const [jobStatusFilter, setJobStatusFilter] = useState<StatusFilter>('All');
+
+  const canEditJob = perms.canManageSales || perms.canManageProduction;
+
+  const periodRange = useMemo(() => {
+    const now = new Date();
+    if (datePeriod === 'daily') {
+      return { from: selectedDay, to: selectedDay, label: selectedDay };
+    }
+    if (datePeriod === 'weekly') {
+      return getWeekRange(now);
+    }
+    if (datePeriod === 'monthly') {
+      const start = new Date(now.getFullYear(), now.getMonth(), 1);
+      const end = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+      return {
+        from: toISODate(start),
+        to: toISODate(end),
+        label: now.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' }),
+      };
+    }
+    if (datePeriod === 'yearly') {
+      const y = now.getFullYear();
+      return { from: `${y}-01-01`, to: `${y}-12-31`, label: String(y) };
+    }
+    if (datePeriod === 'custom') {
+      return {
+        from: customFrom,
+        to: customTo,
+        label: `${customFrom || 'Start'} – ${customTo || 'End'}`,
+      };
+    }
+    return { from: '', to: '', label: 'All Dates' };
+  }, [datePeriod, selectedDay, customFrom, customTo]);
+
+  const periodJobs = useMemo(() => {
+    return jobOrders.filter((o) => {
+      const d = o.orderDate || '';
+      if (periodRange.from && d < periodRange.from) return false;
+      if (periodRange.to && d > periodRange.to) return false;
+      return true;
+    });
+  }, [jobOrders, periodRange]);
+
+  const jobStatusCounts = useMemo(() => {
+    const counts = { All: periodJobs.length, 'New Job': 0, 'In Progress': 0, Completed: 0 };
+    for (const o of periodJobs) {
+      const st = normalizeJobStatus(o.status);
+      if (st === 'New Job' || st === 'In Progress' || st === 'Completed') {
+        counts[st] += 1;
+      }
+    }
+    return counts;
+  }, [periodJobs]);
+
+  const filteredDashboardJobs = useMemo(() => {
+    if (jobStatusFilter === 'All') return periodJobs;
+    return periodJobs.filter((o) => normalizeJobStatus(o.status) === jobStatusFilter);
+  }, [periodJobs, jobStatusFilter]);
+
+  const handleQuickStatusChange = async (order: JobOrder, nextStatus: OrderStatus) => {
+    try {
+      await safeSaveDoc('job_orders', order.id, { status: nextStatus });
+      await logAudit('Order Status', 'Dashboard', `${order.jobNumber} -> ${nextStatus}`, order.id);
+      notify(`${order.jobNumber} updated to ${nextStatus}.`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Unable to update status.', 'error');
+    }
+  };
 
   const stats = useMemo(() => {
     const activeInvoices = invoices.filter((i) => i.status === 'Active');
@@ -80,14 +191,13 @@ export const DashboardModule: React.FC = () => {
       vendors.reduce((s, v) => s + Number(v.openingBalance || 0), 0) +
       activePurchases.reduce((s, p) => s + Number(p.balanceAmount || 0), 0);
 
-    const activeOrders = jobOrders.filter((o) => !['Delivered', 'Cancelled'].includes(o.status)).length;
-    const inProduction = jobOrders.filter((o) =>
-      ['In Production', 'Finishing', 'Quality Check'].includes(o.status)
-    ).length;
-    const completedOrders = jobOrders.filter((o) => o.status === 'Delivered').length;
-    const pendingOrders = jobOrders.filter((o) =>
-      ['New Order', 'Design Pending', 'Design Approved', 'Ready for Printing'].includes(o.status)
-    ).length;
+    const activeOrders = jobOrders.filter((o) => {
+      const s = normalizeJobStatus(o.status);
+      return s === 'New Job' || s === 'In Progress';
+    }).length;
+    const inProduction = jobOrders.filter((o) => normalizeJobStatus(o.status) === 'In Progress').length;
+    const completedOrders = jobOrders.filter((o) => normalizeJobStatus(o.status) === 'Completed').length;
+    const pendingOrders = jobOrders.filter((o) => normalizeJobStatus(o.status) === 'New Job').length;
     const lowStock = products.filter((p) => Number(p.currentStock || 0) <= Number(p.minStock || 0)).length;
 
     return {
@@ -153,7 +263,7 @@ export const DashboardModule: React.FC = () => {
     return months;
   }, [invoices, purchases, expenses]);
 
-  // Chart 4, 5, 6: Sales by Category, GSM, Paper Size (combining invoices + job orders items)
+  // Chart 4, 5, 6: Sales by Category, GSM, Paper Size
   const breakdownData = useMemo(() => {
     const catMap: Record<string, number> = {};
     const gsmMap: Record<string, number> = {};
@@ -200,11 +310,18 @@ export const DashboardModule: React.FC = () => {
     return Object.entries(modeMap).map(([name, value]) => ({ name, value }));
   }, [payments]);
 
-  // Chart 8: Order Status Overview
+  // Chart 8: Order Status Overview (grouped to New Job / In Progress / Completed)
   const orderStatusData = useMemo(() => {
-    const statusMap: Record<string, number> = {};
+    const statusMap: Record<string, number> = {
+      'New Job': 0,
+      'In Progress': 0,
+      Completed: 0,
+    };
     for (const o of jobOrders) {
-      statusMap[o.status] = (statusMap[o.status] || 0) + 1;
+      const key = normalizeJobStatus(o.status);
+      if (key !== 'Cancelled') {
+        statusMap[key] = (statusMap[key] || 0) + 1;
+      }
     }
     return Object.entries(statusMap).map(([name, value]) => ({ name, value }));
   }, [jobOrders]);
@@ -222,6 +339,17 @@ export const DashboardModule: React.FC = () => {
       setSeeding(false);
     }
   };
+
+  const periodButtons: { key: DatePeriod; label: string }[] = [
+    { key: 'all', label: 'All' },
+    { key: 'daily', label: 'Daily' },
+    { key: 'weekly', label: 'Weekly' },
+    { key: 'monthly', label: 'Monthly' },
+    { key: 'yearly', label: 'Yearly' },
+    { key: 'custom', label: 'Custom' },
+  ];
+
+  const statusButtons: StatusFilter[] = ['All', 'New Job', 'In Progress', 'Completed'];
 
   return (
     <div className="space-y-6">
@@ -287,8 +415,8 @@ export const DashboardModule: React.FC = () => {
         />
         <MetricTile label="Customer Pending" value={formatCurrency(stats.pendingCustomer)} tone={stats.pendingCustomer > 0 ? 'warning' : 'default'} onClick={() => setActiveModule('payments')} />
         <MetricTile label="Vendor Pending" value={formatCurrency(stats.pendingVendor)} tone={stats.pendingVendor > 0 ? 'warning' : 'default'} onClick={() => setActiveModule('payments')} />
-        <MetricTile label="Active Orders" value={formatNumber(stats.activeOrders)} hint={`${stats.inProduction} in production`} onClick={() => setActiveModule('job_orders')} />
-        <MetricTile label="Completed Orders" value={formatNumber(stats.completedOrders)} hint={`${stats.pendingOrders} pending queue`} tone="positive" onClick={() => setActiveModule('production')} />
+        <MetricTile label="Active Orders" value={formatNumber(stats.activeOrders)} hint={`${stats.inProduction} in progress`} onClick={() => setActiveModule('job_orders')} />
+        <MetricTile label="Completed Jobs" value={formatNumber(stats.completedOrders)} hint={`${stats.pendingOrders} new jobs`} tone="positive" onClick={() => setActiveModule('job_orders')} />
         <MetricTile
           label="Low Stock Alerts"
           value={formatNumber(stats.lowStock)}
@@ -297,6 +425,206 @@ export const DashboardModule: React.FC = () => {
           onClick={() => setActiveModule('inventory')}
         />
       </div>
+
+      {/* All Jobs Status Table with Date Period & Status Filters */}
+      <SectionCard
+        title="All Jobs Status"
+        subtitle={`Showing ${filteredDashboardJobs.length} job${filteredDashboardJobs.length === 1 ? '' : 's'} · ${periodRange.label}`}
+        action={
+          <button
+            type="button"
+            onClick={() =>
+              exportToExcel(
+                filteredDashboardJobs.map((o) => ({
+                  JobNo: o.jobNumber,
+                  OrderDate: o.orderDate,
+                  DeliveryDate: o.deliveryDate || '',
+                  Customer: o.customerName,
+                  Item: o.items?.[0]?.productName || 'Custom Job',
+                  Total: o.totalAmount,
+                  Balance: o.balanceAmount || 0,
+                  Status: normalizeJobStatus(o.status),
+                })),
+                `jobs-status-${datePeriod}-${today}`,
+                'JobsStatus'
+              )
+            }
+            className={btnSecondaryCls}
+          >
+            <Download className="w-3.5 h-3.5" />
+            Export Excel
+          </button>
+        }
+      >
+        <div className="space-y-3 mb-4">
+          {/* Date Period Selector */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg">
+              {periodButtons.map((p) => (
+                <button
+                  key={p.key}
+                  type="button"
+                  onClick={() => setDatePeriod(p.key)}
+                  className={`px-3 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                    datePeriod === p.key
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+
+            {datePeriod === 'daily' && (
+              <input
+                type="date"
+                value={selectedDay}
+                onChange={(e) => setSelectedDay(e.target.value)}
+                className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg text-slate-900 font-mono"
+              />
+            )}
+
+            {datePeriod === 'custom' && (
+              <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                <label className="flex items-center gap-1.5">
+                  From
+                  <input
+                    type="date"
+                    value={customFrom}
+                    onChange={(e) => setCustomFrom(e.target.value)}
+                    className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg text-slate-900 font-mono"
+                  />
+                </label>
+                <label className="flex items-center gap-1.5">
+                  To
+                  <input
+                    type="date"
+                    value={customTo}
+                    onChange={(e) => setCustomTo(e.target.value)}
+                    className="px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg text-slate-900 font-mono"
+                  />
+                </label>
+              </div>
+            )}
+          </div>
+
+          {/* Status Filter Buttons */}
+          <div className="flex flex-wrap items-center gap-2">
+            {statusButtons.map((st) => {
+              const active = jobStatusFilter === st;
+              const count = jobStatusCounts[st];
+              return (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => setJobStatusFilter(st)}
+                  className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap ${
+                    active
+                      ? st === 'Completed'
+                        ? 'bg-emerald-50 border-emerald-600 text-emerald-800'
+                        : st === 'In Progress'
+                        ? 'bg-amber-50 border-amber-600 text-amber-800'
+                        : st === 'New Job'
+                        ? 'bg-blue-50 border-blue-600 text-blue-800'
+                        : 'bg-slate-900 border-slate-900 text-white'
+                      : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900'
+                  }`}
+                >
+                  {st} <span className="font-mono ml-1 opacity-80">({count})</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {filteredDashboardJobs.length === 0 ? (
+          <EmptyState
+            title="No jobs match this filter"
+            description="Try switching the date range or status filter, or create a new job order."
+            action={
+              perms.canManageSales && (
+                <button onClick={() => setActiveModule('job_orders')} className={btnPrimaryCls}>
+                  <Plus className="w-3.5 h-3.5" />
+                  Go to Job Orders
+                </button>
+              )
+            }
+          />
+        ) : (
+          <div className="overflow-x-auto -mx-5 px-5">
+            <table className="w-full text-sm border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 text-xs text-slate-500 text-left">
+                  <th className="py-2.5 pr-4">Job No.</th>
+                  <th className="py-2.5 pr-4">Order Date</th>
+                  <th className="py-2.5 pr-4">Customer / Material</th>
+                  <th className="py-2.5 pr-4 text-right">Total</th>
+                  <th className="py-2.5 pr-4 text-right">Balance</th>
+                  <th className="py-2.5">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredDashboardJobs.map((o) => {
+                  const displayStatus = normalizeJobStatus(o.status);
+                  return (
+                    <tr key={o.id} className="hover:bg-slate-50/70">
+                      <td className="py-2.5 pr-4 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => openJobOrder(o.id)}
+                          className="font-mono text-xs font-semibold text-blue-700 hover:underline cursor-pointer"
+                          title="Click to open job details"
+                        >
+                          {o.jobNumber}
+                        </button>
+                      </td>
+                      <td className="py-2.5 pr-4 font-mono text-xs text-slate-600 whitespace-nowrap">
+                        <p>{o.orderDate}</p>
+                        {o.deliveryDate && (
+                          <p className="text-[11px] text-slate-400">Due: {o.deliveryDate}</p>
+                        )}
+                      </td>
+                      <td className="py-2.5 pr-4">
+                        <p className="font-medium text-slate-900 text-xs">{o.customerName}</p>
+                        <p className="text-[11px] text-slate-500 truncate max-w-xs">
+                          {o.items?.[0]?.productName || 'Custom Job'}
+                          {(o.items?.length || 0) > 1 ? ` +${(o.items?.length || 0) - 1} more` : ''}
+                        </p>
+                      </td>
+                      <td className="py-2.5 pr-4 text-right font-mono tabular-nums text-xs font-medium whitespace-nowrap">
+                        {formatCurrency(o.totalAmount)}
+                      </td>
+                      <td className="py-2.5 pr-4 text-right font-mono tabular-nums text-xs text-amber-700 whitespace-nowrap">
+                        {formatCurrency(o.balanceAmount)}
+                      </td>
+                      <td className="py-2.5 whitespace-nowrap">
+                        {canEditJob ? (
+                          <select
+                            value={displayStatus === 'Cancelled' ? 'New Job' : displayStatus}
+                            onChange={(e) =>
+                              handleQuickStatusChange(o, e.target.value as OrderStatus)
+                            }
+                            className="text-xs border border-slate-200 rounded px-2 py-1 bg-white"
+                          >
+                            {ORDER_STATUS_LIST.map((s) => (
+                              <option key={s} value={s}>
+                                {s}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <StatusLabel status={displayStatus} />
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </SectionCard>
 
       {/* Row 1 Charts: Daily Sales & Monthly Sales/Profit */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -410,20 +738,20 @@ export const DashboardModule: React.FC = () => {
           </div>
         </SectionCard>
 
-        <SectionCard title="Order Status Overview" subtitle="Live production queue distribution">
+        <SectionCard title="Order Status Overview" subtitle="Live job distribution">
           <div className="h-52">
-            {orderStatusData.length > 0 ? (
+            {jobOrders.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={orderStatusData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                  <XAxis dataKey="name" tick={{ fontSize: 10, fill: '#64748b' }} axisLine={false} tickLine={false} />
+                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
                   <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} width={36} />
                   <Tooltip />
-                  <Bar dataKey="value" fill="#d97706" radius={[4, 4, 0, 0]} name="Orders" />
+                  <Bar dataKey="value" fill="#d97706" radius={[4, 4, 0, 0]} name="Jobs" />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-full flex items-center justify-center text-xs text-slate-400">Create a job order to track production status</div>
+              <div className="h-full flex items-center justify-center text-xs text-slate-400">Create a job order to track status</div>
             )}
           </div>
         </SectionCard>

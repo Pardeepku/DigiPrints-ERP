@@ -1,12 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
 import { useERP } from '../../context/ERPContext';
-import { formatCurrency, formatNumber, todayISO } from '../../lib/defaults';
+import { formatCurrency, formatNumber, normalizeJobStatus, todayISO } from '../../lib/defaults';
 import { exportToExcel } from '../../lib/export';
 import { MetricTile, SectionCard, btnSecondaryCls, inputCls } from '../ui';
 
 export const ReportsModule: React.FC = () => {
-  const { invoices, purchases, expenses, payments, products, jobOrders, stockTransactions, auditLogs } = useERP();
+  const { invoices, purchases, expenses, payments, products, jobOrders, stockTransactions, auditLogs, openJobOrder } = useERP();
   const [tab, setTab] = useState<'pnl' | 'sales' | 'inventory' | 'production' | 'audit'>('pnl');
   const [fromDate, setFromDate] = useState(() => {
     const d = new Date();
@@ -68,8 +68,8 @@ export const ReportsModule: React.FC = () => {
     const rangeOrders = jobOrders.filter((o) => inRange(o.orderDate));
     return {
       total: rangeOrders.length,
-      completed: rangeOrders.filter((o) => o.status === 'Delivered').length,
-      pending: rangeOrders.filter((o) => !['Delivered', 'Cancelled'].includes(o.status)).length,
+      completed: rangeOrders.filter((o) => normalizeJobStatus(o.status) === 'Completed').length,
+      pending: rangeOrders.filter((o) => !['Completed', 'Cancelled'].includes(normalizeJobStatus(o.status))).length,
       consumed: rangeOrders.reduce((s, o) => s + Number(o.paperConsumed || 0), 0),
       wastage: rangeOrders.reduce((s, o) => s + Number(o.wastageQty || 0), 0),
       rows: rangeOrders,
@@ -309,7 +309,15 @@ export const ReportsModule: React.FC = () => {
                 <tbody className="divide-y divide-slate-100">
                   {prodStats.rows.map((o) => (
                     <tr key={o.id}>
-                      <td className="py-2 pr-3 font-mono text-blue-700">{o.jobNumber}</td>
+                      <td className="py-2 pr-3">
+                        <button
+                          type="button"
+                          onClick={() => openJobOrder(o.id)}
+                          className="font-mono text-blue-700 font-semibold hover:underline cursor-pointer"
+                        >
+                          {o.jobNumber}
+                        </button>
+                      </td>
                       <td className="py-2 pr-3 font-mono">{o.orderDate}</td>
                       <td className="py-2 pr-3">{o.customerName}</td>
                       <td className="py-2 pr-3">{o.status}</td>

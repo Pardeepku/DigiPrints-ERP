@@ -73,17 +73,28 @@ export const PRINTING_TYPES = [
 ];
 
 export const ORDER_STATUS_LIST: OrderStatus[] = [
-  'New Order',
-  'Design Pending',
-  'Design Approved',
-  'Ready for Printing',
-  'In Production',
-  'Finishing',
-  'Quality Check',
-  'Ready for Delivery',
-  'Delivered',
-  'Cancelled',
+  'New Job',
+  'In Progress',
+  'Completed',
 ];
+
+export function normalizeJobStatus(status?: string): 'New Job' | 'In Progress' | 'Completed' | 'Cancelled' {
+  if (status === 'Cancelled') return 'Cancelled';
+  if (status === 'Completed' || status === 'Delivered') return 'Completed';
+  if (
+    status === 'In Progress' ||
+    status === 'In Production' ||
+    status === 'Finishing' ||
+    status === 'Quality Check' ||
+    status === 'Ready for Delivery' ||
+    status === 'Design Pending' ||
+    status === 'Design Approved' ||
+    status === 'Ready for Printing'
+  ) {
+    return 'In Progress';
+  }
+  return 'New Job';
+}
 
 export const PRODUCT_UNITS = ['Sheet', 'Roll', 'Kg', 'Packet', 'Piece'] as const;
 

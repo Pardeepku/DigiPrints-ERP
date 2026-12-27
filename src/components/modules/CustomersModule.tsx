@@ -33,7 +33,7 @@ const emptyForm = (): Partial<Customer> => ({
 });
 
 export const CustomersModule: React.FC = () => {
-  const { customers, invoices, payments, jobOrders, perms, notify } = useERP();
+  const { customers, invoices, payments, jobOrders, perms, notify, openJobOrder } = useERP();
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState<'All' | 'Retail' | 'Wholesale'>('All');
   const [modalOpen, setModalOpen] = useState(false);
@@ -462,7 +462,16 @@ export const CustomersModule: React.FC = () => {
                   .map((o) => (
                     <div key={o.id} className="py-2 flex items-center justify-between gap-2">
                       <div>
-                        <span className="font-mono text-blue-700">{o.jobNumber}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLedgerCustomer(null);
+                            openJobOrder(o.id);
+                          }}
+                          className="font-mono text-blue-700 font-semibold hover:underline cursor-pointer"
+                        >
+                          {o.jobNumber}
+                        </button>
                         <span className="mx-2 text-slate-300">·</span>
                         <span>{o.orderDate}</span>
                       </div>
