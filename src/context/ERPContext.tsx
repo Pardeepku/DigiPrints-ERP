@@ -2,9 +2,6 @@ import React, { createContext, useContext, useEffect, useState, useCallback, Rea
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
-  createUserWithEmailAndPassword,
-  signInWithPopup,
-  updateProfile,
   signOut,
   User as FirebaseUser,
 } from 'firebase/auth';
@@ -20,11 +17,9 @@ import {
 import {
   auth,
   db,
-  googleProvider,
   userIdToEmail,
   emailToUserId,
   SUPER_ADMIN_EMAIL,
-  SUPER_ADMIN_GOOGLE_EMAIL,
   testConnection,
 } from '../lib/firebase';
 import { trackPageView, trackEvent, setAnalyticsUser } from '../lib/analytics';
@@ -63,8 +58,6 @@ interface ERPContextValue {
   authReady: boolean;
   dataLoading: boolean;
   signInWithUserId: (userId: string, password: string) => Promise<void>;
-  registerWithUserId: (userId: string, password: string, displayName: string) => Promise<void>;
-  signInWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
   canAccessModule: (module: ModuleKey) => boolean;
   perms: (typeof ROLE_PERMISSIONS)[UserRole];
@@ -154,10 +147,7 @@ export const ERPProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       try {
         const userRef = doc(db, 'users', u.uid);
         const snap = await getDoc(userRef);
-        const lowerEmail = u.email?.toLowerCase() || '';
-        const isSuper =
-          lowerEmail === SUPER_ADMIN_EMAIL ||
-          (u.emailVerified && lowerEmail === SUPER_ADMIN_GOOGLE_EMAIL);
+        const isSuper = u.email?.toLowerCase() === SUPER_ADMIN_EMAIL;
         const now = new Date().toISOString();
 
         if (snap.exists()) {
@@ -307,7 +297,7 @@ export const ERPProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       return 'Invalid User ID or password.';
     }
     if (code === 'auth/email-already-in-use') {
-      return 'That User ID already exists. Switch to Sign In instead.';
+      return 'That User ID already exists.';
     }
     if (code === 'auth/weak-password') {
       return 'Password must be at least 6 characters.';
@@ -318,31 +308,7 @@ export const ERPProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (code === 'auth/too-many-requests') {
       return 'Too many failed attempts. Please wait a moment and try again.';
     }
-    if (code === 'auth/popup-closed-by-user') {
-      return 'Google sign-in popup was closed before completing sign-in.';
-    }
-    if (code === 'auth/popup-blocked') {
-      return 'Popup was blocked by the browser. Please allow popups for this site and try again.';
-    }
-    if (code === 'auth/unauthorized-domain') {
-      return 'This domain is not authorized for Google Sign-In. Add it in Firebase Console → Authentication → Settings → Authorized domains.';
-    }
     return error instanceof Error ? error.message : 'Authentication failed.';
-  };
-
-  const signInWithGoogle = async () => {
-    try {
-      await signInWithPopup(auth, googleProvider);
-      trackEvent('login', { method: 'google' });
-    } catch (error) {
-      const code = (error as { code?: string })?.code || '';
-      if (code === 'auth/operation-not-allowed') {
-        throw new Error(
-          'Google sign-in is not yet enabled in Firebase Console. Open Authentication → Sign-in method → enable Google.'
-        );
-      }
-      throw new Error(formatAuthError(error));
-    }
   };
 
   const signInWithUserId = async (rawId: string, password: string) => {
@@ -351,31 +317,6 @@ export const ERPProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     try {
       await signInWithEmailAndPassword(auth, mappedEmail, password);
       trackEvent('login', { method: 'user_id' });
-    } catch (error) {
-      throw new Error(formatAuthError(error));
-    }
-  };
-
-  const registerWithUserId = async (rawId: string, password: string, displayName: string) => {
-    const mappedEmail = userIdToEmail(rawId);
-    if (!mappedEmail) throw new Error('Please enter a valid User ID.');
-    try {
-      const cred = await createUserWithEmailAndPassword(auth, mappedEmail, password);
-      if (displayName.trim()) {
-        await updateProfile(cred.user, { displayName: displayName.trim().slice(0, 120) });
-      }
-      const isSuper = mappedEmail.toLowerCase() === SUPER_ADMIN_EMAIL;
-      const now = new Date().toISOString();
-      await setDoc(doc(db, 'users', cred.user.uid), {
-        uid: cred.user.uid,
-        displayName: (displayName.trim() || rawId.trim()).slice(0, 120),
-        email: mappedEmail,
-        role: isSuper ? 'Super Admin' : 'Viewer',
-        active: isSuper ? true : false,
-        createdAt: now,
-        updatedAt: now,
-      });
-      trackEvent('sign_up', { method: 'user_id' });
     } catch (error) {
       throw new Error(formatAuthError(error));
     }
@@ -406,8 +347,6 @@ export const ERPProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         authReady,
         dataLoading,
         signInWithUserId,
-        registerWithUserId,
-        signInWithGoogle,
         logout,
         canAccessModule,
         perms,

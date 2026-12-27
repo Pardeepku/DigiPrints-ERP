@@ -3,7 +3,6 @@ import {
   getAuth,
   createUserWithEmailAndPassword,
   signOut as fbSignOut,
-  GoogleAuthProvider,
 } from 'firebase/auth';
 import { getFirestore, doc, getDocFromServer } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
@@ -27,13 +26,10 @@ export const app = initializeApp(resolvedFirebaseConfig);
 
 export const db = getFirestore(app, resolvedFirebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
-export const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export const LOCAL_AUTH_DOMAIN = 'digiprints.local';
 export const SUPER_ADMIN_USER_ID = 'admin';
 export const SUPER_ADMIN_EMAIL = `${SUPER_ADMIN_USER_ID}@${LOCAL_AUTH_DOMAIN}`;
-export const SUPER_ADMIN_GOOGLE_EMAIL = 'saini.pardeep45@gmail.com';
 
 export function normalizeUserId(raw: string): string {
   return raw.trim().toLowerCase().replace(/[^a-z0-9._@-]/g, '');

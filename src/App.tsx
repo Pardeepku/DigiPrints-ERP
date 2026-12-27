@@ -31,12 +31,9 @@ const AppContent: React.FC = () => {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
         <div className="max-w-md w-full bg-white border border-slate-200 rounded-xl p-8 text-center">
-          <h2 className="text-lg font-semibold text-slate-900">Account Pending Approval</h2>
+          <h2 className="text-lg font-semibold text-slate-900">Account Disabled</h2>
           <p className="text-sm text-slate-600 mt-2">
-            Your account (<span className="font-mono font-medium">{profile.email}</span>) has been created for Digi Prints ERP, but it has not been activated yet.
-          </p>
-          <p className="text-xs text-slate-500 mt-3 leading-relaxed">
-            If you are the shop owner, click <span className="font-semibold text-slate-700">Sign Out</span> and create/sign in with User ID <span className="font-mono font-semibold text-slate-700">admin</span> (the Super Admin account), then go to <span className="font-semibold text-slate-700">Employees → User Roles &amp; Access</span> to approve and assign a role to this account.
+            Your account (<span className="font-mono font-medium">{profile.email}</span>) is currently inactive. Sign in with the Super Admin User ID <span className="font-mono font-semibold text-slate-800">admin</span> to activate it under <span className="font-semibold text-slate-800">Employees</span>.
           </p>
           <button
             onClick={logout}

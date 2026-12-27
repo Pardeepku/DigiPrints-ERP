@@ -329,14 +329,14 @@ export const EmployeesModule: React.FC = () => {
                         <span className="text-xs font-medium text-slate-700">{u.role}</span>
                       )}
                     </td>
-                    <td className="py-2.5 pr-4"><StatusLabel status={u.active ? 'Active' : 'Pending Approval'} /></td>
+                    <td className="py-2.5 pr-4"><StatusLabel status={u.active ? 'Active' : 'Inactive'} /></td>
                     <td className="py-2.5 text-right">
                       {perms.canManageUsers && u.uid !== profile?.uid ? (
                         <button
                           onClick={() => toggleUserActive(u.uid, !u.active)}
                           className={`text-xs font-medium hover:underline ${u.active ? 'text-amber-700' : 'text-emerald-700'}`}
                         >
-                          {u.active ? 'Deactivate' : 'Approve & Activate'}
+                          {u.active ? 'Deactivate' : 'Activate'}
                         </button>
                       ) : (
                         <span className="text-xs text-slate-400">You</span>
