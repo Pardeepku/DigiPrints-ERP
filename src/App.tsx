@@ -33,7 +33,10 @@ const AppContent: React.FC = () => {
         <div className="max-w-md w-full bg-white border border-slate-200 rounded-xl p-8 text-center">
           <h2 className="text-lg font-semibold text-slate-900">Account Pending Approval</h2>
           <p className="text-sm text-slate-600 mt-2">
-            Your User ID account (<span className="font-mono font-medium">{profile.email}</span>) has been created for Digi Prints ERP. Please ask the Super Admin to activate your account and assign your role.
+            Your account (<span className="font-mono font-medium">{profile.email}</span>) has been created for Digi Prints ERP, but it has not been activated yet.
+          </p>
+          <p className="text-xs text-slate-500 mt-3 leading-relaxed">
+            If you are the shop owner, click <span className="font-semibold text-slate-700">Sign Out</span> and create/sign in with User ID <span className="font-mono font-semibold text-slate-700">admin</span> (the Super Admin account), then go to <span className="font-semibold text-slate-700">Employees → User Roles &amp; Access</span> to approve and assign a role to this account.
           </p>
           <button
             onClick={logout}
